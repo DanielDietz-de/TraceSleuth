@@ -18,8 +18,8 @@ env:
   GOVULNCHECK_VERSION: 'v1.1.4'
 
 concurrency:
-  group: security-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: security-${{ github.run_id }}-${{ github.run_attempt }}
+  cancel-in-progress: false
 
 jobs:
   govulncheck:

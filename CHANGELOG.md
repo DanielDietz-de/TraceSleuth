@@ -6,6 +6,10 @@ TraceSleuth uses Semantic Versioning. The project has an independent version lin
 
 ## [Unreleased]
 
+### Security
+
+- Raise the minimum Go toolchain to 1.26.11 and pin the upstream security-fixed Gorilla WebSocket revision. Keep the existing vulnerability scan and release gates blocking.
+
 ### Added (unreleased)
 
 - Add a signed-in About view with upstream MIT attribution, non-endorsement disclosure, provenance/license links and explicit pre-1.0 status.

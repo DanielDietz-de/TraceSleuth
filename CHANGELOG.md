@@ -8,6 +8,8 @@ TraceSleuth uses Semantic Versioning. The project has an independent version lin
 
 ### Security
 
+- Upgrade React Router to the patched 7.18.7 release to address the runtime open-redirect, XSS, hydration and route-matching denial-of-service advisories.
+
 - Raise the minimum Go toolchain to 1.26.11 and pin the upstream security-fixed Gorilla WebSocket revision. Keep the existing vulnerability scan and release gates blocking.
 
 ### Added (unreleased)

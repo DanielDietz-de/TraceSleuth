@@ -1,5 +1,10 @@
 name: CI
 
+run-name: >-
+  ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+  format('PR {0} ready {1} {2}', github.event.number, github.event.pull_request.base.sha, github.sha)
+  || format('{0} {1}', github.event_name, github.sha) }}
+
 on:
   pull_request:
   push:
@@ -41,6 +46,8 @@ jobs:
           fi
 
   frontend-dist:
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
     name: Frontend build artifact
     runs-on: ubuntu-latest
     steps:
@@ -62,6 +69,13 @@ jobs:
           npm ci
           npm run build
 
+      - name: Bind generated frontend files to Go tests
+        id: bundle
+        run: |
+          set -euo pipefail
+          cd web/frontend/dist
+          digest=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Upload frontend distribution
         uses: actions/upload-artifact@v7
         with:
@@ -95,6 +109,10 @@ jobs:
   go-quality:
     name: Go format, vet, and tests
     needs: frontend-dist
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -102,6 +120,30 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Checked inputs ${{ needs.frontend-dist.outputs.digest }}
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -IB .github/ci/test_merge_proof.py
+
+      - name: Verify completed PR validation
+        id: merge_proof
+        if: github.event_name == 'push' && github.run_attempt == 1
+        shell: bash
+        env:
+          MERGE_READ_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: 'main'
+          CI_FILE: 'ci.yml'
+          CI_JOB_NAME: 'Go format, vet, and tests'
+          CI_INPUTS: '${{ needs.frontend-dist.outputs.digest }}'
+          CI_REQUIRED_STEPS: '["Go tests"]'
+        run: |
+          if ! timeout 45s python3 -IB .github/ci/merge_proof.py; then
+            echo "Proof unavailable. Running full validation."
+          fi
 
       - name: Restore built frontend for Go embed
         uses: actions/download-artifact@v8
@@ -192,11 +234,16 @@ jobs:
           retention-days: 14
 
       - name: Go tests
+        if: steps.merge_proof.outputs.verified != 'true'
         run: go test ./... -timeout 120s
 
   go-race:
     name: Go race tests
     needs: frontend-dist
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -204,28 +251,60 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Checked inputs ${{ needs.frontend-dist.outputs.digest }}
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -IB .github/ci/test_merge_proof.py
+
+      - name: Verify completed PR validation
+        id: merge_proof
+        if: github.event_name == 'push' && github.run_attempt == 1
+        shell: bash
+        env:
+          MERGE_READ_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: 'main'
+          CI_FILE: 'ci.yml'
+          CI_JOB_NAME: 'Go race tests'
+          CI_INPUTS: '${{ needs.frontend-dist.outputs.digest }}'
+          CI_REQUIRED_STEPS: '["Run race detector"]'
+        run: |
+          if ! timeout 45s python3 -IB .github/ci/merge_proof.py; then
+            echo "Proof unavailable. Running full validation."
+          fi
+
       - name: Restore built frontend for Go embed
+        if: steps.merge_proof.outputs.verified != 'true'
         uses: actions/download-artifact@v8
         with:
           name: frontend-dist
           path: cmd/sdwan-triage/dist
 
       - name: Prepare GeoIP embed input
+        if: steps.merge_proof.outputs.verified != 'true'
         run: |
           mkdir -p cmd/sdwan-triage/data
           cp data/GeoLite2-City.mmdb cmd/sdwan-triage/data/GeoLite2-City.mmdb
 
       - name: Set up Go
+        if: steps.merge_proof.outputs.verified != 'true'
         uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
       - name: Run race detector
+        if: steps.merge_proof.outputs.verified != 'true'
         run: go test -race ./... -timeout 240s
 
   frontend:
     name: Frontend build, full lint, and tests
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -237,7 +316,34 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Checked inputs source
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -IB .github/ci/test_merge_proof.py
+
+      - name: Verify completed PR validation
+        id: merge_proof
+        if: github.event_name == 'push' && github.run_attempt == 1
+        working-directory: .
+        shell: bash
+        env:
+          MERGE_READ_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: 'main'
+          CI_FILE: 'ci.yml'
+          CI_JOB_NAME: 'Frontend build, full lint, and tests'
+          CI_INPUTS: 'source'
+          CI_REQUIRED_STEPS: '["Unit tests", "Typecheck and build", "Lint entire frontend (blocking)"]'
+        run: |
+          if ! timeout 45s python3 -IB .github/ci/merge_proof.py; then
+            echo "Proof unavailable. Running full validation."
+          fi
+
       - name: Set up Node.js
+        if: steps.merge_proof.outputs.verified != 'true'
         uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -245,17 +351,21 @@ jobs:
           cache-dependency-path: web/frontend/package-lock.json
 
       - name: Install dependencies
+        if: steps.merge_proof.outputs.verified != 'true'
         run: npm ci
 
       - name: Typecheck and build
+        if: steps.merge_proof.outputs.verified != 'true'
         run: npm run build
 
       # All inherited lint debt has been remediated. Enforce the complete
       # frontend lint gate from now on, including unchanged source files.
       - name: Lint entire frontend (blocking)
+        if: steps.merge_proof.outputs.verified != 'true'
         run: npm run lint
 
       - name: Unit tests
+        if: steps.merge_proof.outputs.verified != 'true'
         run: npm run test
 
   embedded-build:

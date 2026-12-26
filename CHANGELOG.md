@@ -8,6 +8,8 @@ TraceSleuth uses Semantic Versioning. The project has an independent version lin
 
 ### Security
 
+- Update golang.org/x/net to v0.64.0 and align the required Go modules.
+
 - Upgrade React Router to the patched 7.18.7 release to address the runtime open-redirect, XSS, hydration and route-matching denial-of-service advisories.
 
 - Raise the minimum Go toolchain to 1.26.12 and pin the upstream security-fixed Gorilla WebSocket revision. Keep the existing vulnerability scan and release gates blocking.
@@ -152,6 +154,8 @@ TraceSleuth uses Semantic Versioning. The project has an independent version lin
 
 ### Security
 
+- Update golang.org/x/net to v0.64.0 and align the required Go modules.
+
 - Enforce per-request multipart byte ceilings before parsing, plus independent
   stream-copy limits for captures (500 MiB), comparison captures (200 MiB each)
   and optional TLS key logs (8 MiB).
@@ -214,6 +218,8 @@ TraceSleuth uses Semantic Versioning. The project has an independent version lin
   - CodeQL for Go and JavaScript/TypeScript.
 
 ### Security
+
+- Update golang.org/x/net to v0.64.0 and align the required Go modules.
 
 - Removed the inherited universal `admin` / `admin` first-run account.
 - Added explicit first-administrator bootstrap through:

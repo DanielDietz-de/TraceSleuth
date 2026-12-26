@@ -318,6 +318,7 @@ jobs:
 
       - name: Checked inputs source
         if: github.event_name == 'pull_request'
+        working-directory: .
         shell: bash
         run: |
           set -euo pipefail
@@ -327,6 +328,7 @@ jobs:
       - name: Verify completed PR validation
         id: merge_proof
         if: github.event_name == 'push' && github.run_attempt == 1
+        working-directory: .
         shell: bash
         env:
           MERGE_READ_TOKEN: ${{ github.token }}
